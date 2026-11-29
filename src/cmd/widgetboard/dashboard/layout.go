@@ -24,7 +24,8 @@ func NewStore(dataDir string) *Store {
 	return &Store{path: filepath.Join(dataDir, "dashboard.json")}
 }
 
-func (s *Store) read() ([]byte, error) {
+// Read returns the saved layout, or the embedded default if none has been saved yet.
+func (s *Store) Read() ([]byte, error) {
 	data, err := os.ReadFile(s.path)
 	if os.IsNotExist(err) {
 		return fs.ReadFile(static.Files, "json/dashboard.json")
@@ -32,8 +33,8 @@ func (s *Store) read() ([]byte, error) {
 	return data, err
 }
 
-// write saves atomically: a crash or power loss mid-write can never leave a half-written layout.
-func (s *Store) write(data []byte) error {
+// Write saves atomically: a crash or power loss mid-write can never leave a half-written layout.
+func (s *Store) Write(data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
 		return err
 	}
@@ -57,7 +58,7 @@ func (s *Store) write(data []byte) error {
 	return os.Rename(tmp.Name(), s.path)
 }
 
-// Handler serves GET and PUT /api/layout (PUT requires a signed-in admin, see main.go).
+// Handler serves GET and PUT /api/layout (PUT requires a signed-in admin with a CSRF token).
 // The server only checks that the document is well-formed JSON with a "cards" array.
 // Sizes, overlaps, themes and card types are repaired by the layout engine in the browser
 // every time the layout loads, so a bad file can never break the wall display.
@@ -67,8 +68,7 @@ func (s *Store) Handler(a *auth.Auth) http.HandlerFunc {
 		case http.MethodGet:
 			s.get(w, r)
 		case http.MethodPut:
-			if !a.Valid(r) {
-				http.Error(w, "sign in required", http.StatusUnauthorized)
+			if !a.Authorize(w, r) { // session, same-origin and CSRF token
 				return
 			}
 			s.put(w, r)
@@ -80,7 +80,7 @@ func (s *Store) Handler(a *auth.Auth) http.HandlerFunc {
 }
 
 func (s *Store) get(w http.ResponseWriter, r *http.Request) {
-	data, err := s.read()
+	data, err := s.Read()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -110,7 +110,7 @@ func (s *Store) put(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `layout must be JSON with a "cards" array`, http.StatusBadRequest)
 		return
 	}
-	if err := s.write(body); err != nil {
+	if err := s.Write(body); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

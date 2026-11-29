@@ -2,11 +2,11 @@ package auth
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -14,85 +14,141 @@ import (
 const (
 	sessionCookie = "wb_session"
 	sessionTTL    = 12 * time.Hour
+	// CSRFHeader carries the per-session token on every state-changing admin request.
+	CSRFHeader = "X-CSRF-Token"
 )
 
-// Auth is a deliberately small placeholder: one username/password, in-memory sessions.
-// It keeps the admin panel behind a login for now; real security (mTLS, hashed credentials,
-// rate limiting) comes later, as described in the README.
+// Auth is one admin login with in-memory sessions.
+//
+// Browsers send the session cookie on any same-site request, including ones made by widget code
+// running on the dashboard page, so a cookie alone never authorises a state-changing request: those
+// also need the session's CSRF token (only readable through GET /api/session, which requires the
+// cookie) and an Origin that is this server. Requests with `Origin: null` (sandboxed frames) or from
+// another site are refused.
 type Auth struct {
-	userHash [32]byte
-	passHash [32]byte
-	user     string
+	src CredentialSource
 
 	mu       sync.Mutex
-	sessions map[string]time.Time
+	sessions map[string]*session
+
+	logins chan struct{} // limits concurrent (deliberately slow) password checks
 }
 
-func New(user, pass string) *Auth {
-	return &Auth{
-		user:     user,
-		userHash: sha256.Sum256([]byte(user)),
-		passHash: sha256.Sum256([]byte(pass)),
-		sessions: map[string]time.Time{},
-	}
+// CredentialSource is an alias so callers can write auth.CredentialSource.
+type CredentialSource = Source
+
+type session struct {
+	exp  time.Time
+	csrf string
+	cred string // the credentials the session was created with; a password change ends the session
 }
 
-func (a *Auth) check(user, pass string) bool {
-	u := sha256.Sum256([]byte(user))
-	p := sha256.Sum256([]byte(pass))
-	// Hash first so the comparison is constant-time regardless of input length.
-	okUser := subtle.ConstantTimeCompare(u[:], a.userHash[:])
-	okPass := subtle.ConstantTimeCompare(p[:], a.passHash[:])
-	return okUser&okPass == 1
+func New(src Source) *Auth {
+	return &Auth{src: src, sessions: map[string]*session{}, logins: make(chan struct{}, 2)}
 }
 
-func (a *Auth) newSession() string {
+func randomToken() string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		panic(err)
 	}
-	token := hex.EncodeToString(b)
+	return hex.EncodeToString(b)
+}
+
+func credKey(c Credentials) string { return c.User + "\x00" + c.Record }
+
+// newSession returns the cookie value (the session's key) and the session itself.
+func (a *Auth) newSession(c Credentials) (string, *session) {
+	s := &session{exp: time.Now().Add(sessionTTL), csrf: randomToken(), cred: credKey(c)}
+	key := randomToken()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := time.Now()
-	for t, exp := range a.sessions { // drop expired sessions as we go
-		if now.After(exp) {
+	for t, old := range a.sessions { // drop expired sessions as we go
+		if now.After(old.exp) {
 			delete(a.sessions, t)
 		}
 	}
-	a.sessions[token] = now.Add(sessionTTL)
-	return token
+	a.sessions[key] = s
+	return key, s
 }
 
-func (a *Auth) Valid(r *http.Request) bool {
+func (a *Auth) lookup(r *http.Request) *session {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return false
+		return nil
 	}
+	cur, err := a.src.Current()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	exp, ok := a.sessions[c.Value]
-	if !ok || time.Now().After(exp) {
+	s, ok := a.sessions[c.Value]
+	if !ok || time.Now().After(s.exp) || err != nil || s.cred != credKey(cur) {
 		delete(a.sessions, c.Value)
+		return nil
+	}
+	return s
+}
+
+// Valid reports whether the request carries a live admin session. It says nothing about CSRF; use
+// Authorize or Require for anything that changes state.
+func (a *Auth) Valid(r *http.Request) bool { return a.lookup(r) != nil }
+
+func safeMethod(m string) bool {
+	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
+}
+
+// SameOrigin reports whether a request came from a page of this server. A missing Origin is allowed
+// (non-browser clients); the literal "null" (sandboxed frames, some redirects) and any other host
+// are not. Sec-Fetch-Site, when a browser sends it, must not say cross-site.
+func SameOrigin(r *http.Request) bool {
+	if sfs := r.Header.Get("Sec-Fetch-Site"); sfs != "" && sfs != "same-origin" && sfs != "none" {
 		return false
+	}
+	o := r.Header.Get("Origin")
+	if o == "" {
+		return true
+	}
+	u, err := url.Parse(o)
+	return err == nil && u.Host != "" && u.Host == r.Host
+}
+
+// Authorize checks the session and, for state-changing methods, the origin and CSRF token. On failure
+// it writes the error response and returns false.
+func (a *Auth) Authorize(w http.ResponseWriter, r *http.Request) bool {
+	s := a.lookup(r)
+	if s == nil {
+		http.Error(w, "sign in required", http.StatusUnauthorized)
+		return false
+	}
+	if !safeMethod(r.Method) {
+		if !SameOrigin(r) {
+			http.Error(w, "cross-origin request refused", http.StatusForbidden)
+			return false
+		}
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get(CSRFHeader)), []byte(s.csrf)) != 1 {
+			http.Error(w, "missing or invalid CSRF token", http.StatusForbidden)
+			return false
+		}
 	}
 	return true
 }
 
-// require wraps a handler so it only runs for a signed-in admin.
+// Require wraps a handler so it only runs for a signed-in admin (with CSRF checks on writes).
 func (a *Auth) Require(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !a.Valid(r) {
-			http.Error(w, "sign in required", http.StatusUnauthorized)
-			return
+		if a.Authorize(w, r) {
+			next(w, r)
 		}
-		next(w, r)
 	}
 }
 
 func (a *Auth) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !SameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
 		return
 	}
 	var body struct {
@@ -103,14 +159,29 @@ func (a *Auth) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if !a.check(body.Username, body.Password) {
+	select {
+	case a.logins <- struct{}{}:
+		defer func() { <-a.logins }()
+	default:
+		http.Error(w, "too many sign-in attempts, try again shortly", http.StatusTooManyRequests)
+		return
+	}
+	cur, err := a.src.Current()
+	if err != nil {
+		http.Error(w, "admin login is not configured; run `setup init`", http.StatusServiceUnavailable)
+		return
+	}
+	// Always verify the password so a wrong user name costs the same as a wrong password.
+	passOK := VerifyPassword(cur.Record, body.Password)
+	if !(passOK && userEqual(body.Username, cur.User)) {
 		time.Sleep(600 * time.Millisecond) // slow down guessing
 		http.Error(w, "wrong username or password", http.StatusUnauthorized)
 		return
 	}
+	token, _ := a.newSession(cur)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    a.newSession(),
+		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
@@ -121,6 +192,10 @@ func (a *Auth) LoginHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Auth) LogoutHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || !SameOrigin(r) {
+		http.Error(w, "not allowed", http.StatusForbidden)
+		return
+	}
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		a.mu.Lock()
 		delete(a.sessions, c.Value)
@@ -130,11 +205,13 @@ func (a *Auth) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// SessionHandler tells the admin page whether it is signed in and hands it the CSRF token.
 func (a *Auth) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if a.Valid(r) {
-		json.NewEncoder(w).Encode(map[string]any{"authenticated": true, "user": a.user})
+	if s := a.lookup(r); s != nil {
+		cur, _ := a.src.Current()
+		json.NewEncoder(w).Encode(map[string]any{"authenticated": true, "user": cur.User, "csrfToken": s.csrf})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"authenticated": false})
