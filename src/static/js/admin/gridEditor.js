@@ -1,5 +1,4 @@
 import { h, clamp, hueFor } from "./dom.js";
-import { getCardMeta } from "../cards/index.js";
 
 // The preview grid. Blocks show id, type and size. Drag a block to move it, drag its bottom-right
 // corner to resize it, or use the keyboard (arrows move, shift+arrows resize, Delete removes).
@@ -52,9 +51,9 @@ export class GridEditor {
   /* ---------- blocks ---------- */
 
   #block(card) {
-    const meta = getCardMeta(card.type);
+    const meta = this.#store.registry.getMeta(card.type);
     const el = h("div", {
-      class: "ge-block", tabindex: "0", "data-id": card.id,
+      class: `ge-block${meta.placeholder ? " unavailable" : ""}`, tabindex: "0", "data-id": card.id,
       title: `#${card.id} \u00b7 ${card.type} \u00b7 ${card.col_span}\u00d7${card.row_span} \u00b7 column ${card.col}, row ${card.row}`,
       style: { gridColumn: `${card.col} / span ${card.col_span}`, gridRow: `${card.row} / span ${card.row_span}`, "--hue": hueFor(card.type) },
     },
@@ -184,7 +183,7 @@ export class GridEditor {
     }
     const { columns, rows } = this.#store.grid;
     const lim = this.#store.limitsFor(type);
-    const def = getCardMeta(type).size?.default ?? lim.min;
+    const def = this.#store.registry.getMeta(type).size?.default ?? lim.min;
     const cs = clamp(def.col_span, lim.min.col_span, lim.max.col_span);
     const rs = clamp(def.row_span, lim.min.row_span, lim.max.row_span);
     const cell = this.#cellAt(clientX, clientY);

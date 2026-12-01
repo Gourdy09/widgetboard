@@ -16,6 +16,8 @@ import (
 // and the CSRF token. Only the dashboard's own needs are public: the manifest list, widget files and
 // the fetch proxy.
 func (m *Manager) Register(mux *http.ServeMux, a *auth.Auth) {
+	mux.HandleFunc("GET /widgets/{id}/{version}/_frame", m.frameHandler)
+	mux.HandleFunc("GET /widgets/{id}/{version}/_runtime.js", m.frameRuntimeHandler)
 	mux.HandleFunc("GET /widgets/{id}/{version}/{file...}", m.serveFile)
 	mux.HandleFunc("GET /api/widgets", m.listPublic)
 	mux.HandleFunc("POST /api/widgets/{id}/fetch", m.fetchHandler)
@@ -85,11 +87,13 @@ func (m *Manager) listPublic(w http.ResponseWriter, r *http.Request) {
 		Version  string          `json:"version"`
 		Status   string          `json:"status"`
 		Problem  string          `json:"problem,omitempty"`
+		Builtin  bool            `json:"builtin,omitempty"`
+		Aliases  []string        `json:"aliases,omitempty"`
 		Manifest json.RawMessage `json:"manifest,omitempty"`
 	}
 	out := []entry{}
 	for _, v := range m.List() {
-		e := entry{ID: v.ID, Version: v.Version, Status: v.Status, Problem: v.Problem}
+		e := entry{ID: v.ID, Version: v.Version, Status: v.Status, Problem: v.Problem, Builtin: v.Builtin, Aliases: v.Aliases}
 		if v.Status == StatusOK {
 			e.Manifest = v.Manifest
 		}
@@ -107,11 +111,9 @@ func (m *Manager) listAdmin(w http.ResponseWriter, r *http.Request) {
 	out := make([]item, 0, len(list))
 	for _, v := range list {
 		it := item{Installed: v}
-		m.mu.RLock()
-		if lw := m.loaded[v.ID]; lw != nil && lw.manifest != nil && len(lw.manifest.SecretKeys) > 0 {
-			it.Secrets = m.secrets.Status(v.ID, lw.manifest.SecretKeys)
+		if keys, aerr := m.secretKeys(v.ID); aerr == nil && len(keys) > 0 {
+			it.Secrets = m.secrets.Status(v.ID, keys)
 		}
-		m.mu.RUnlock()
 		out = append(out, it)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"widgets": out})
@@ -200,6 +202,9 @@ func (m *Manager) enabledHandler(w http.ResponseWriter, r *http.Request) {
 
 // secretKeys returns the secret setting keys of an installed widget.
 func (m *Manager) secretKeys(id string) (map[string]bool, *APIError) {
+	if b := m.builtins[id]; b != nil {
+		return b.manifest.SecretKeys, nil
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	lw := m.loaded[id]

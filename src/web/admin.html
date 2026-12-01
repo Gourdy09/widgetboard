@@ -3,18 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark" />
     <title>Widgetboard &middot; Admin</title>
-    <link rel="stylesheet" href="static/css/admin.css" />
+    <link rel="stylesheet" href="/static/css/admin/admin.css" />
   </head>
   <body>
     <!-- Sign in -->
     <div id="login" class="login-wrap" hidden>
-      <svg class="logo" viewBox="0 0 16 16" width="48" height="48" fill="currentColor" aria-hidden="true">
-        <path d="M1.75 1h5.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 7.25 8h-5.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1ZM1.5 2.75v3.5c0 .138.112.25.25.25h5.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25h-5.5a.25.25 0 0 0-.25.25ZM9.75 9h4.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 14.25 15h-4.5A1.75 1.75 0 0 1 8 13.25v-2.5C8 9.784 8.784 9 9.75 9Zm-.25 1.75v2.5c0 .138.112.25.25.25h4.5a.25.25 0 0 0 .25-.25v-2.5a.25.25 0 0 0-.25-.25h-4.5a.25.25 0 0 0-.25.25ZM9 1.75C9 .784 9.784 0 10.75 0h3.5C15.216 0 16 .784 16 1.75v3.5A1.75 1.75 0 0 1 14.25 7h-3.5A1.75 1.75 0 0 1 9 5.25Zm1.75-.25a.25.25 0 0 0-.25.25v3.5c0 .138.112.25.25.25h3.5a.25.25 0 0 0 .25-.25v-3.5a.25.25 0 0 0-.25-.25Z"/>
-      </svg>
-      <h1>Sign in to Widgetboard</h1>
-      <form id="login-form" class="Box login-box">
+      <form id="login-form" class="login-box">
+        <div class="login-brand"><span class="logo-mark" data-icon="logo"></span><h1>Widgetboard</h1></div>
+        <p class="note">Sign in to manage this dashboard.</p>
         <div id="login-error" class="flash flash-error" role="alert" hidden></div>
         <div class="form-group">
           <label class="form-label" for="username">Username</label>
@@ -28,65 +26,79 @@
       </form>
     </div>
 
-    <!-- Editor -->
-    <div id="app" hidden>
-      <header class="Header">
-        <svg viewBox="0 0 16 16" width="28" height="28" fill="currentColor" aria-hidden="true">
-          <path d="M1.75 1h5.5c.966 0 1.75.784 1.75 1.75v3.5A1.75 1.75 0 0 1 7.25 8h-5.5A1.75 1.75 0 0 1 0 6.25v-3.5C0 1.784.784 1 1.75 1ZM9.75 9h4.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 14.25 15h-4.5A1.75 1.75 0 0 1 8 13.25v-2.5C8 9.784 8.784 9 9.75 9ZM9 1.75C9 .784 9.784 0 10.75 0h3.5C15.216 0 16 .784 16 1.75v3.5A1.75 1.75 0 0 1 14.25 7h-3.5A1.75 1.75 0 0 1 9 5.25Z"/>
-        </svg>
-        <strong class="Header-title">Widgetboard</strong>
-        <span class="Header-sub">Admin</span>
-        <span class="spacer"></span>
-        <span id="save-status" class="save-status"></span>
-        <button id="save" class="btn btn-primary" type="button" disabled>Save changes</button>
-        <span class="user"><span id="user"></span> &middot; <button id="logout" class="link-button" type="button">Sign out</button></span>
-      </header>
+    <!-- Admin -->
+    <div id="app" class="shell" hidden>
+      <aside class="sidebar">
+        <div class="brand"><span class="logo-mark" data-icon="logo"></span><strong>Widgetboard</strong></div>
+        <nav id="nav" class="nav" aria-label="Sections">
+          <button class="nav-item" data-view="overview" type="button"><span data-icon="overview"></span>Overview</button>
+          <button class="nav-item" data-view="dashboard" type="button"><span data-icon="dashboard"></span>Dashboard<i id="dirty-dot" class="dirty-dot" hidden title="Unsaved changes"></i></button>
+          <button class="nav-item" data-view="marketplace" type="button"><span data-icon="marketplace"></span>Marketplace</button>
+          <button class="nav-item" data-view="installed" type="button"><span data-icon="installed"></span>Installed<span id="installed-count" class="count"></span></button>
+          <button class="nav-item" data-view="settings" type="button"><span data-icon="settings"></span>Settings</button>
+        </nav>
+        <div class="sidebar-foot">
+          <a class="foot-link" href="/" target="_blank" rel="noopener">Open dashboard <span aria-hidden="true">&#8599;</span></a>
+          <div class="user"><span id="user"></span><button id="logout" class="link-button" type="button">Sign out</button></div>
+        </div>
+      </aside>
 
-      <nav class="UnderlineNav" aria-label="Sections">
-        <button class="tab selected" data-tab="layout" type="button">Layout</button>
-        <button class="tab" data-tab="theme" type="button">Theme</button>
-        <span class="note nav-note"><span id="type-count">0</span> widget types installed</span>
-      </nav>
+      <main class="content">
+        <section id="view-overview" class="view" hidden></section>
 
-      <div id="banner" class="flash flash-warn banner" hidden>
-        Restored unsaved changes from your last visit.
-        <button id="discard" class="btn btn-sm" type="button">Discard and reload saved layout</button>
-      </div>
-
-      <main class="container">
-        <section id="tab-layout">
-          <div class="layout">
-            <aside class="Box palette">
-              <div class="Box-header"><strong>Widgets</strong></div>
-              <div class="Box-body" id="palette-list"></div>
-              <div class="Box-footer note">Drag onto the grid, or click to add.</div>
-            </aside>
-
-            <div class="stage">
-              <div class="Box toolbar">
-                <div class="toolbar-field">
-                  <label class="form-label" for="grid-cols">Columns</label>
-                  <input id="grid-cols" class="form-control narrow" type="number" min="1" max="24" />
-                </div>
-                <div class="toolbar-field">
-                  <label class="form-label" for="grid-rows">Rows</label>
-                  <input id="grid-rows" class="form-control narrow" type="number" min="1" max="24" />
-                </div>
-                <span id="cell-info" class="note"></span>
+        <section id="view-dashboard" class="view" hidden>
+          <header class="view-head">
+            <div>
+              <h2>Dashboard</h2>
+              <div class="seg" role="tablist" aria-label="Dashboard editor">
+                <button class="seg-item selected" data-sub="layout" type="button" role="tab">Layout</button>
+                <button class="seg-item" data-sub="theme" type="button" role="tab">Theme</button>
               </div>
-              <div id="grid-editor"></div>
-              <div id="inspector" class="Box"></div>
+            </div>
+            <div class="view-actions">
+              <span id="save-status" class="save-status"></span>
+              <button id="save" class="btn btn-primary" type="button" disabled>Save changes</button>
+            </div>
+          </header>
+          <div id="banner" class="flash flash-warn banner" hidden>
+            Restored unsaved changes from your last visit.
+            <button id="discard" class="btn btn-sm" type="button">Discard and reload saved layout</button>
+          </div>
+          <div id="sub-layout">
+            <div class="layout">
+              <aside class="panel palette">
+                <div class="panel-head"><strong>Widgets</strong></div>
+                <div class="panel-body" id="palette-list"></div>
+                <div class="panel-foot note">Drag onto the grid, or click to add.</div>
+              </aside>
+              <div class="stage">
+                <div class="panel toolbar">
+                  <div class="toolbar-field">
+                    <label class="form-label" for="grid-cols">Columns</label>
+                    <input id="grid-cols" class="form-control narrow" type="number" min="1" max="24" />
+                  </div>
+                  <div class="toolbar-field">
+                    <label class="form-label" for="grid-rows">Rows</label>
+                    <input id="grid-rows" class="form-control narrow" type="number" min="1" max="24" />
+                  </div>
+                  <span id="cell-info" class="note"></span>
+                </div>
+                <div id="grid-editor"></div>
+                <div id="inspector" class="panel"></div>
+              </div>
             </div>
           </div>
+          <div id="sub-theme" hidden><div id="theme-panel"></div></div>
         </section>
 
-        <section id="tab-theme" hidden>
-          <div id="theme-panel"></div>
-        </section>
+        <section id="view-marketplace" class="view" hidden></section>
+        <section id="view-installed" class="view" hidden></section>
+        <section id="view-settings" class="view" hidden></section>
       </main>
     </div>
 
+    <div id="modal-root"></div>
     <div id="toasts" aria-live="polite"></div>
-    <script type="module" src="static/js/admin/app.js"></script>
+    <script type="module" src="/static/js/admin/app.js"></script>
   </body>
 </html>

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -28,6 +29,9 @@ func (m *Manager) Install(ctx context.Context, id, version string, grant []strin
 
 	if !reID.MatchString(id) {
 		return Installed{}, &APIError{Status: http.StatusBadRequest, Message: "invalid widget id"}
+	}
+	if m.builtins[id] != nil {
+		return Installed{}, builtinError("installed or updated")
 	}
 	reg, err := m.LoadRegistry()
 	if err != nil {
@@ -107,6 +111,13 @@ func needApproval(held, needed, grant []string) error {
 }
 
 func (m *Manager) checkAliases(id string, aliases []string) error {
+	for _, b := range m.builtins {
+		for _, a := range aliases {
+			if contains(b.manifest.Aliases, a) {
+				return &APIError{Status: http.StatusConflict, Message: fmt.Sprintf("alias %q is already used by the built-in widget %s", a, b.manifest.ID)}
+			}
+		}
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for other, lw := range m.loaded {
@@ -144,7 +155,8 @@ func agreesWithRegistry(mf *Manifest, rv *RegistryVersion, version string) error
 // size and sha256 (spec section 11.2 step 3). No redirects, one host, bounded reads.
 func (m *Manager) download(ctx context.Context, repo string, rv *RegistryVersion) (map[string][]byte, error) {
 	base, err := url.Parse(m.cfg.RawBase)
-	if err != nil || base.Host == "" || (base.Scheme != "https" && !(m.allowHTTP && base.Scheme == "http")) {
+	// https only. Plain http is accepted for a loopback source (a local mirror or development registry).
+	if err != nil || base.Host == "" || (base.Scheme != "https" && !(base.Scheme == "http" && (m.allowHTTP || isLoopbackHost(base.Hostname())))) {
 		return nil, &APIError{Status: http.StatusInternalServerError, Message: "package source is misconfigured"}
 	}
 	files := make(map[string][]byte, len(rv.Files))
@@ -306,4 +318,12 @@ func writeSynced(path string, data []byte) error {
 func within(dir, p string) bool {
 	rel, err := filepath.Rel(dir, p)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+func isLoopbackHost(h string) bool {
+	if h == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(h)
+	return err == nil && ip.IsLoopback()
 }

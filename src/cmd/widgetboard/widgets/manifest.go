@@ -65,6 +65,12 @@ type Manifest struct {
 // from (the registry entry, or the marketplace folder); pass "" to skip that check. It returns every
 // problem it finds; a nil Manifest means the package must be rejected.
 func ParseManifest(data []byte, expectedID string) (*Manifest, []string) {
+	return parseManifest(data, expectedID, false)
+}
+
+// parseManifest is ParseManifest; builtin additionally allows the "core" namespace, which only the
+// widgets embedded in the WidgetBoard binary may use.
+func parseManifest(data []byte, expectedID string, builtin bool) (*Manifest, []string) {
 	if len(data) > MaxManifestBytes {
 		return nil, []string{fmt.Sprintf("manifest.json is larger than %d bytes", MaxManifestBytes)}
 	}
@@ -98,7 +104,7 @@ func ParseManifest(data []byte, expectedID string) (*Manifest, []string) {
 			}
 		}
 	}
-	c.cross(root, m, expectedID)
+	c.cross(root, m, expectedID, builtin)
 	if len(c.problems) > 0 {
 		return nil, c.problems
 	}
@@ -501,10 +507,10 @@ func contains(list []string, s string) bool {
 }
 
 // cross applies the rules a schema cannot express (spec section 2).
-func (c *checker) cross(root map[string]any, m *Manifest, expectedID string) {
+func (c *checker) cross(root map[string]any, m *Manifest, expectedID string, builtin bool) {
 	parts := strings.SplitN(m.ID, ".", 2)
 	ns, name := parts[0], parts[1]
-	if reservedNamespaces[ns] {
+	if reservedNamespaces[ns] && !(builtin && ns == "core") {
 		c.add("id", "namespace %q is reserved", ns)
 	}
 	if expectedID != "" {
@@ -516,7 +522,8 @@ func (c *checker) cross(root map[string]any, m *Manifest, expectedID string) {
 		}
 	}
 	for _, a := range m.Aliases {
-		if a == name {
+		// Built-ins may repeat their own name: that is how core.ticker answers to the legacy card type "ticker".
+		if a == name && !builtin {
 			c.add("aliases", "alias %q repeats the widget name", a)
 		}
 	}

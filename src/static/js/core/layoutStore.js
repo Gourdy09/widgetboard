@@ -1,5 +1,4 @@
-import { getCardMeta, hasCardType } from "../cards/index.js";
-import { loadCardTemplate } from "../utils/cardFactory.js";
+import { api } from "./api.js";
 import * as engine from "./layoutEngine.js";
 import { normalizeTheme, presetTheme } from "./theme.js";
 
@@ -13,14 +12,22 @@ export class LayoutStore extends EventTarget {
   #cards = [];
   #theme = presetTheme();
 
-  constructor(template) {
+  #registry;
+
+  constructor(template, registry) {
     super();
-    this.#ctx = { grid: engine.normalizeGrid(), template, getMeta: getCardMeta, hasType: hasCardType };
+    this.#registry = registry;
+    this.#ctx = { grid: engine.normalizeGrid(), template, getMeta: registry.getMeta };
   }
 
-  static async create() {
-    return new LayoutStore(await loadCardTemplate());
+  // The template every card starts from (layout.json); `registry` knows the widget types.
+  static async create(registry, templateUrl = "/static/json/layout.json") {
+    const res = await fetch(templateUrl);
+    if (!res.ok) throw new Error(`Could not load the card template (${res.status})`);
+    return new LayoutStore(await res.json(), registry);
   }
+
+  get registry() { return this.#registry; }
 
   get grid() { return { ...this.#ctx.grid }; }
   get theme() { return structuredClone(this.#theme); }
@@ -82,7 +89,7 @@ export class LayoutStore extends EventTarget {
 
   // Where a brand-new card of `type` would land if dropped near `want` ({col,row}); null = no room.
   placeNew(type, want = null) {
-    const meta = getCardMeta(type);
+    const meta = this.#ctx.getMeta(type);
     const lim = this.limitsFor(type);
     const size = meta.size?.default ?? lim.min;
     const clamped = {
@@ -105,14 +112,9 @@ export class LayoutStore extends EventTarget {
 
   /* ---- persistence ---- */
 
+  // Saving needs a signed-in admin; api() sends the CSRF token. A 401 surfaces as ApiError(401).
   async save(url = "/api/layout") {
-    const res = await fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(this.toJSON()),
-    });
-    if (res.status === 401) throw Object.assign(new Error("Not signed in"), { status: 401 });
-    if (!res.ok) throw new Error(`Saving failed (${res.status}): ${await res.text()}`);
+    await api.put(url, this.toJSON());
   }
 
   #apply(reason, result) {

@@ -1,4 +1,5 @@
-@import url("/static/css/design-system.css");
+@import url("/static/css/core/design-system.css");
+@import url("/static/css/core/card.css");
 /*
   Everything visual comes from --wb-* variables, which the theme (admin > Theme) sets from dashboard.json.
   The defaults below only matter for the first paint, before the layout has loaded.
@@ -86,61 +87,20 @@ body {
   box-shadow: var(--wb-shadow);
 }
 
-/*
-=========================================
-  CARD SLOTS
-  Font sizes follow the card's size. Lower-priority slots drop out when there is no room,
-  so content never overflows.
-=========================================
-*/
-.card-title,
-.card-subtitle,
-.card-footer {
-  flex: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.card-title {
-  font-size: calc(clamp(10px, min(8cqw, 13cqh), 22px) * var(--wb-font-scale));
-  font-weight: 600;
-  color: var(--wb-text);
-  line-height: 1.25;
-}
-
-.card-subtitle {
-  font-size: calc(clamp(9px, min(6.5cqw, 10cqh), 17px) * var(--wb-font-scale));
-  font-weight: 400;
-  color: var(--wb-text-muted);
-  line-height: 1.25;
-}
-
-.card-main {
+/* A card whose widget is not available, or that failed: a short explanation instead of content. */
+.widget-message {
   flex: 1 1 0;
-  min-height: 0;
-  min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: 0.35em;
+  min-height: 0;
+  padding: 0.5em;
+  text-align: center;
   overflow: hidden;
-  font-size: calc(clamp(11px, min(7cqw, 12cqh), 22px) * var(--wb-font-scale));
+  font-size: calc(clamp(10px, min(5cqw, 9cqh), 15px) * var(--wb-font-scale));
+  color: var(--wb-text-muted);
 }
-
-.card-footer {
-  font-size: calc(clamp(9px, min(5.5cqw, 8cqh), 13px) * var(--wb-font-scale));
-  color: var(--wb-text-faint);
-  border-top: 1px solid var(--wb-border);
-  padding-top: 0.4em;
-}
-
-/* Too short for everything: keep the title and the content, drop the extras. */
-@container card (max-height: 150px) {
-  .card-subtitle { display: none; }
-}
-@container card (max-height: 110px) {
-  .card-footer { display: none; }
-}
-@container card (max-height: 60px) {
-  .card-title { display: none; }
-}
+.widget-message strong { color: var(--wb-text); font-weight: 600; }
+.is-unavailable { border-style: dashed; }

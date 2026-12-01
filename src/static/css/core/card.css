@@ -1,0 +1,71 @@
+/*
+  The inside of a card: the four standard slots and the rules that drop the less important ones when
+  there is no room. Shared by the dashboard (cards inside .grid-item) and by widget frames (inside the
+  frame's body, which is the size container named "card" there).
+*/
+.card-title,
+.card-subtitle,
+.card-footer {
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-title {
+  font-size: calc(clamp(10px, min(8cqw, 13cqh), 22px) * var(--wb-font-scale));
+  font-weight: 600;
+  color: var(--wb-text);
+  line-height: 1.25;
+}
+
+.card-subtitle {
+  font-size: calc(clamp(9px, min(6.5cqw, 10cqh), 17px) * var(--wb-font-scale));
+  font-weight: 400;
+  color: var(--wb-text-muted);
+  line-height: 1.25;
+}
+
+.card-main {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  font-size: calc(clamp(11px, min(7cqw, 12cqh), 22px) * var(--wb-font-scale));
+}
+
+.card-footer {
+  font-size: calc(clamp(9px, min(5.5cqw, 8cqh), 13px) * var(--wb-font-scale));
+  color: var(--wb-text-faint);
+  border-top: 1px solid var(--wb-border);
+  padding-top: 0.4em;
+}
+
+/* Too short for everything: keep the title and the content, drop the extras. */
+@container card (max-height: 150px) {
+  .card-subtitle { display: none; }
+}
+@container card (max-height: 110px) {
+  .card-footer { display: none; }
+}
+@container card (max-height: 60px) {
+  .card-title { display: none; }
+}
+
+/* Inside a widget frame the body plays the part of .grid-item's content box. */
+.wb-frame-root {
+  container: card / size;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--wb-font-scale, 1));
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  color: var(--wb-text);
+  font-family: var(--wb-font);
+}
+html:has(.wb-frame-root) { background: transparent; }

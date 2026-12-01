@@ -15,20 +15,6 @@ import (
 	"widgetboard/cmd/widgetboard/dashboard"
 )
 
-var weakPasswords = map[string]bool{"password": true, "12345678": true, "123456789": true, "admin123": true, "qwertyui": true, "letmein1": true}
-
-// checkPassword is a floor, not a policy: it stops the obvious mistakes on a device that sits on a
-// home network.
-func checkPassword(user, pw string) error {
-	switch {
-	case len([]rune(pw)) < 8:
-		return errors.New("the password must be at least 8 characters")
-	case strings.EqualFold(pw, user) || strings.EqualFold(pw, "admin") || weakPasswords[strings.ToLower(pw)]:
-		return errors.New("that password is too easy to guess")
-	}
-	return nil
-}
-
 // readPasswordFile reads a password from a file (scripted setup), refusing files other users can read.
 func readPasswordFile(path string) (string, error) {
 	fi, err := os.Stat(path)
@@ -52,7 +38,7 @@ func newPassword(e *env, user, file string, canPrompt bool) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return pw, checkPassword(user, pw)
+		return pw, auth.CheckPassword(user, pw)
 	}
 	if !canPrompt {
 		return "", errors.New("no password given: use --password-file, or run without --yes to be asked")
@@ -62,7 +48,7 @@ func newPassword(e *env, user, file string, canPrompt bool) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if err := checkPassword(user, pw); err != nil {
+		if err := auth.CheckPassword(user, pw); err != nil {
 			fmt.Fprintln(e.out, err)
 			continue
 		}

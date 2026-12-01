@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "core.basic",
+  "aliases": ["default"],
+  "name": "Basic Card",
+  "version": "1.0.0",
+  "description": "A title and some text. Good as a starting point.",
+  "author": "WidgetBoard",
+  "license": "MIT",
+  "category": "utilities",
+  "requires": { "api": 1 },
+  "entry": "widget.js",
+  "styles": "widget.css",
+  "size": { "default": [2, 1], "min": [1, 1] },
+  "settings": {
+    "text": { "type": "text", "label": "Text" }
+  }
+}

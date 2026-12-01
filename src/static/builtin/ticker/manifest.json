@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "core.ticker",
+  "aliases": ["ticker"],
+  "name": "Stock / Crypto Ticker",
+  "version": "1.0.0",
+  "description": "Live market prices with a configurable price chart.",
+  "author": "WidgetBoard",
+  "license": "MIT",
+  "category": "markets",
+  "tags": ["stocks", "crypto", "prices"],
+  "requires": { "api": 1 },
+  "entry": "widget.js",
+  "styles": "widget.css",
+  "size": { "default": [2, 2], "min": [1, 1] },
+  "refresh": { "default": 15000, "min": 5000 },
+  "settings": {
+    "symbol": {
+      "type": "combobox", "label": "Ticker", "required": true, "default": "AAPL", "allowCustom": true,
+      "help": "Pick one, or type any Yahoo Finance symbol.",
+      "options": [
+        { "value": "AAPL", "label": "AAPL \u2014 Apple" },
+        { "value": "MSFT", "label": "MSFT \u2014 Microsoft" },
+        { "value": "GOOGL", "label": "GOOGL \u2014 Alphabet" },
+        { "value": "AMZN", "label": "AMZN \u2014 Amazon" },
+        { "value": "NVDA", "label": "NVDA \u2014 NVIDIA" },
+        { "value": "META", "label": "META \u2014 Meta Platforms" },
+        { "value": "TSLA", "label": "TSLA \u2014 Tesla" },
+        { "value": "BRK-B", "label": "BRK-B \u2014 Berkshire Hathaway" },
+        { "value": "JPM", "label": "JPM \u2014 JPMorgan Chase" },
+        { "value": "V", "label": "V \u2014 Visa" },
+        { "value": "WMT", "label": "WMT \u2014 Walmart" },
+        { "value": "XOM", "label": "XOM \u2014 Exxon Mobil" },
+        { "value": "SPY", "label": "SPY \u2014 SPDR S&P 500 ETF" },
+        { "value": "VOO", "label": "VOO \u2014 Vanguard S&P 500 ETF" },
+        { "value": "QQQ", "label": "QQQ \u2014 Invesco QQQ" },
+        { "value": "VTI", "label": "VTI \u2014 Vanguard Total Market" },
+        { "value": "DIA", "label": "DIA \u2014 SPDR Dow Jones ETF" },
+        { "value": "IWM", "label": "IWM \u2014 iShares Russell 2000" },
+        { "value": "BTC-USD", "label": "BTC-USD \u2014 Bitcoin" },
+        { "value": "ETH-USD", "label": "ETH-USD \u2014 Ethereum" },
+        { "value": "SOL-USD", "label": "SOL-USD \u2014 Solana" },
+        { "value": "XRP-USD", "label": "XRP-USD \u2014 XRP" },
+        { "value": "DOGE-USD", "label": "DOGE-USD \u2014 Dogecoin" },
+        { "value": "^GSPC", "label": "^GSPC \u2014 S&P 500 index" },
+        { "value": "^DJI", "label": "^DJI \u2014 Dow Jones index" },
+        { "value": "^IXIC", "label": "^IXIC \u2014 Nasdaq Composite" },
+        { "value": "GC=F", "label": "GC=F \u2014 Gold futures" },
+        { "value": "CL=F", "label": "CL=F \u2014 Crude oil futures" },
+        { "value": "EURUSD=X", "label": "EURUSD=X \u2014 EUR / USD" }
+      ]
+    },
+    "range": { "type": "select", "label": "Range", "default": "7d", "options": ["1d", "5d", "7d", "1mo", "3mo", "6mo", "1y"] },
+    "interval": { "type": "select", "label": "Interval", "default": "1h", "options": ["5m", "15m", "30m", "1h", "1d"] },
+    "chartType": {
+      "type": "select", "label": "Chart style", "default": "sparkline",
+      "options": [
+        { "value": "sparkline", "label": "Sparkline" },
+        { "value": "area", "label": "Area" },
+        { "value": "candlestick", "label": "Candlestick" },
+        { "value": "ohlc", "label": "OHLC bars" },
+        { "value": "bar", "label": "Price bars" }
+      ]
+    }
+  },
+  "permissions": { "network": ["query1.finance.yahoo.com"] }
+}

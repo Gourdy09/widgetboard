@@ -3,7 +3,7 @@
 //
 // The grid is FIXED (columns x rows) and always fills the screen, so nothing ever scrolls.
 // A card is always: layout.json (base template) < card type defaults < the card's own values.
-// Every function takes a `ctx`:  { grid, template, getMeta(type), hasType(type) }
+// Every function takes a `ctx`:  { grid, template, getMeta(type) }
 
 export const DEFAULT_GRID = { columns: 12, rows: 6 };
 export const SECTIONS = ["title", "subtitle", "main", "footer"];
@@ -156,13 +156,12 @@ export function bestResize(cards, id, targetCols, targetRows, ctx) {
 /* ---------- normalization of a single card ---------- */
 
 function normalizeOne(raw, ctx, warnings, label) {
-  const { grid, template, getMeta, hasType } = ctx;
+  const { grid, template, getMeta } = ctx;
 
-  let type = typeof raw.type === "string" ? raw.type : template.type;
-  if (!hasType(type)) {
-    warnings.push(`${label}: unknown card type "${raw.type}", using "default"`);
-    type = "default";
-  }
+  // The type is kept exactly as written, even when no widget with that name is available right now:
+  // getMeta() then returns placeholder metadata and the card keeps its size, position and settings, so
+  // nothing is lost when the widget is installed or enabled again (docs/WIDGET_SPEC.md section 10.3).
+  const type = typeof raw.type === "string" && raw.type ? raw.type : template.type;
   const meta = getMeta(type);
   const defaults = meta.defaults ?? {};
 

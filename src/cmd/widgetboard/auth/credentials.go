@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"widgetboard/cmd/widgetboard/fsutil"
@@ -101,6 +102,36 @@ func (f *FileSource) Current() (Credentials, error) {
 func Exists(dataDir string) bool {
 	_, err := os.Stat(CredentialsPath(dataDir))
 	return err == nil
+}
+
+// Layered prefers <data>/admin.json when it exists and otherwise uses Fallback (the flags/environment
+// login). Writing admin.json, from `setup` or from the Settings page, therefore takes over without a
+// restart.
+type Layered struct {
+	File     *FileSource
+	Fallback Source
+}
+
+func (l Layered) Current() (Credentials, error) {
+	cur, err := l.File.Current()
+	if errors.Is(err, ErrNoCredentials) && l.Fallback != nil {
+		return l.Fallback.Current()
+	}
+	return cur, err
+}
+
+var weakPasswords = map[string]bool{"password": true, "12345678": true, "123456789": true, "admin123": true, "qwertyui": true, "letmein1": true}
+
+// CheckPassword is a floor, not a policy: it stops the obvious mistakes on a device that sits on a home
+// network. Both `setup` and the Settings page use it.
+func CheckPassword(user, pw string) error {
+	switch {
+	case len([]rune(pw)) < 8:
+		return errors.New("the password must be at least 8 characters")
+	case strings.EqualFold(pw, user) || strings.EqualFold(pw, "admin") || weakPasswords[strings.ToLower(pw)]:
+		return errors.New("that password is too easy to guess")
+	}
+	return nil
 }
 
 func userEqual(a, b string) bool {

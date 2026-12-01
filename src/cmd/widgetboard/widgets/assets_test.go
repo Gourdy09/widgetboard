@@ -84,7 +84,6 @@ func TestFileServer(t *testing.T) {
 		"backslash":              "/widgets/alice.clock/1.0.0/..%5c..%5cstate.json",
 		"hidden":                 "/widgets/alice.clock/1.0.0/.hidden",
 		"state file via id":      "/widgets/state.json/1.0.0/x.js",
-		"frame name":             "/widgets/alice.clock/1.0.0/_frame",
 	}
 	for name, p := range notFound {
 		if resp, body := get(t, srv.URL+p); resp.StatusCode == 200 || strings.Contains(body, "alice.clock\"") {

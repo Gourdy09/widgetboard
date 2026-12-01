@@ -216,3 +216,29 @@ func (a *Auth) SessionHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewEncoder(w).Encode(map[string]any{"authenticated": false})
 }
+
+// CheckCurrent reports whether password is the current admin password. It shares the login's
+// concurrency limit and slows down failures, because it is just as good for guessing.
+func (a *Auth) CheckCurrent(password string) (ok bool, tooBusy bool) {
+	select {
+	case a.logins <- struct{}{}:
+		defer func() { <-a.logins }()
+	default:
+		return false, true
+	}
+	cur, err := a.src.Current()
+	if err != nil {
+		return false, false
+	}
+	if VerifyPassword(cur.Record, password) {
+		return true, false
+	}
+	time.Sleep(600 * time.Millisecond)
+	return false, false
+}
+
+// User returns the current admin user name.
+func (a *Auth) User() string {
+	cur, _ := a.src.Current()
+	return cur.User
+}

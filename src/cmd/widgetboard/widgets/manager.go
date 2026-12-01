@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -19,6 +20,10 @@ type Config struct {
 	HostVersion string // WidgetBoard's own version, compared with requires.min_widgetboard
 	RegistryURL string // defaults to DefaultRegistryURL
 	RawBase     string // where package files come from; defaults to https://raw.githubusercontent.com
+	// Static is WidgetBoard's embedded static tree (optional). The host reads two things from it:
+	// builtin/<name>/ holds the built-in widgets (ids core.<name>), and js/frame/frameRuntime.js is
+	// the host-owned code that runs inside sandboxed widget frames.
+	Static fs.FS
 }
 
 // Manager owns everything about installed widgets: state, files, secrets and the fetch proxy.
@@ -35,8 +40,16 @@ type Manager struct {
 	state  State
 	loaded map[string]*loadedWidget
 
+	builtins map[string]*builtinWidget // embedded core.* widgets; read-only after New
+
 	secrets *secretStore
 	proxy   *fetchProxy
+}
+
+// builtinWidget is a widget shipped inside the binary. It is trusted like the host and runs in-page.
+type builtinWidget struct {
+	manifest *Manifest
+	files    fs.FS // rooted at the package folder
 }
 
 type loadedWidget struct {
@@ -73,6 +86,12 @@ func New(cfg Config) (*Manager, error) {
 		now:        time.Now,
 		loaded:     map[string]*loadedWidget{},
 	}
+	m.builtins = map[string]*builtinWidget{}
+	if cfg.Static != nil {
+		if err := m.loadBuiltins(cfg.Static); err != nil {
+			return nil, err
+		}
+	}
 	if err := os.MkdirAll(m.widgetsDir(), 0o755); err != nil {
 		return nil, err
 	}
@@ -93,6 +112,52 @@ func New(cfg Config) (*Manager, error) {
 	}
 	m.proxy = newFetchProxy(m)
 	return m, nil
+}
+
+func (m *Manager) loadBuiltins(static fs.FS) error {
+	root, err := fs.Sub(static, "builtin")
+	if err != nil {
+		return nil
+	}
+	entries, err := fs.ReadDir(root, ".")
+	if err != nil {
+		return nil // no built-ins embedded
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		pkg, _ := fs.Sub(root, e.Name())
+		raw, err := fs.ReadFile(pkg, "manifest.json")
+		if err != nil {
+			return fmt.Errorf("built-in widget %s: %w", e.Name(), err)
+		}
+		mf, problems := parseManifest(raw, "", true)
+		if mf == nil {
+			return fmt.Errorf("built-in widget %s is invalid: %s", e.Name(), problems[0])
+		}
+		if mf.ID != "core."+e.Name() {
+			return fmt.Errorf("built-in widget %s must have the id core.%s, not %s", e.Name(), e.Name(), mf.ID)
+		}
+		if why := m.compatible(mf); why != "" {
+			return fmt.Errorf("built-in widget %s: %s", mf.ID, why)
+		}
+		m.builtins[mf.ID] = &builtinWidget{manifest: mf, files: pkg}
+	}
+	return nil
+}
+
+func (m *Manager) builtinIDs() []string {
+	ids := make([]string, 0, len(m.builtins))
+	for id := range m.builtins {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func builtinError(what string) *APIError {
+	return &APIError{Status: http.StatusConflict, Message: "built-in widgets cannot be " + what}
 }
 
 // compatible reports why a manifest cannot run on this host, or "" if it can.
@@ -166,6 +231,8 @@ type Installed struct {
 	Status      string          `json:"status"`
 	Problem     string          `json:"problem,omitempty"`
 	Enabled     bool            `json:"enabled"`
+	Builtin     bool            `json:"builtin,omitempty"`
+	Aliases     []string        `json:"aliases,omitempty"`
 	Previous    string          `json:"previous,omitempty"`
 	InstalledAt string          `json:"installed_at"`
 	Commit      string          `json:"commit"`
@@ -182,6 +249,7 @@ func (m *Manager) viewLocked(id string) Installed {
 	}
 	if lw.manifest != nil {
 		v.Manifest = lw.manifest.Raw
+		v.Aliases = lw.manifest.Aliases
 	}
 	if lw.status == StatusOK && !w.Enabled {
 		v.Status = StatusDisabled
@@ -189,11 +257,19 @@ func (m *Manager) viewLocked(id string) Installed {
 	return v
 }
 
-// List returns every installed widget, sorted by id.
+func (b *builtinWidget) view() Installed {
+	return Installed{ID: b.manifest.ID, Version: b.manifest.Version, Status: StatusOK, Enabled: true, Builtin: true,
+		Granted: Permissions{Network: append([]string{}, b.manifest.Network...)}, Manifest: b.manifest.Raw, Aliases: b.manifest.Aliases}
+}
+
+// List returns the built-in widgets followed by every installed widget, each group sorted by id.
 func (m *Manager) List() []Installed {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	out := []Installed{}
+	for _, id := range m.builtinIDs() {
+		out = append(out, m.builtins[id].view())
+	}
 	for _, id := range sortedIDs(m.state) {
 		out = append(out, m.viewLocked(id))
 	}
@@ -202,6 +278,9 @@ func (m *Manager) List() []Installed {
 
 // Get returns one installed widget.
 func (m *Manager) Get(id string) (Installed, bool) {
+	if b := m.builtins[id]; b != nil {
+		return b.view(), true
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if _, ok := m.state.Widgets[id]; !ok {
@@ -212,6 +291,9 @@ func (m *Manager) Get(id string) (Installed, bool) {
 
 // active returns the manifest and granted hosts of an enabled, compatible widget.
 func (m *Manager) active(id string) (*Manifest, []string, bool) {
+	if b := m.builtins[id]; b != nil {
+		return b.manifest, append([]string(nil), b.manifest.Network...), true
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	w, lw := m.state.Widgets[id], m.loaded[id]
@@ -223,6 +305,9 @@ func (m *Manager) active(id string) (*Manifest, []string, bool) {
 
 // activeVersion returns the version of an enabled, compatible widget (for the file server).
 func (m *Manager) activeVersion(id string) (string, bool) {
+	if b := m.builtins[id]; b != nil {
+		return b.manifest.Version, true
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	w, lw := m.state.Widgets[id], m.loaded[id]
@@ -234,6 +319,9 @@ func (m *Manager) activeVersion(id string) (string, bool) {
 
 // SetEnabled turns a widget on or off. Its files, settings and secrets are kept.
 func (m *Manager) SetEnabled(id string, enabled bool) error {
+	if m.builtins[id] != nil {
+		return builtinError("disabled")
+	}
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.mu.Lock()
@@ -254,6 +342,9 @@ func (m *Manager) SetEnabled(id string, enabled bool) error {
 // Remove deletes a widget's files, its state entry and its secrets. Cards in the layout stay as
 // placeholders; the layout is not touched.
 func (m *Manager) Remove(id string) error {
+	if m.builtins[id] != nil {
+		return builtinError("removed")
+	}
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	m.mu.Lock()
