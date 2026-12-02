@@ -1,0 +1,225 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Gourdy09/widgetboard-widgets/main/schema/manifest.schema.json",
+  "schema_version": 1,
+  "id": "gourdy09.ticker",
+  "name": "Stock / Crypto Ticker",
+  "version": "1.0.0",
+  "description": "Live market prices with a configurable price chart.",
+  "author": "Gourdy09",
+  "license": "MIT",
+  "category": "markets",
+  "tags": [
+    "stocks",
+    "crypto",
+    "prices"
+  ],
+  "requires": {
+    "api": 1
+  },
+  "entry": "widget.js",
+  "styles": "widget.css",
+  "size": {
+    "default": [
+      2,
+      2
+    ],
+    "min": [
+      1,
+      1
+    ],
+    "max": [
+      12,
+      6
+    ]
+  },
+  "refresh": {
+    "default": 15000,
+    "min": 5000
+  },
+  "settings": {
+    "symbol": {
+      "type": "combobox",
+      "label": "Ticker",
+      "required": true,
+      "default": "AAPL",
+      "allowCustom": true,
+      "help": "Pick one, or type any Yahoo Finance symbol.",
+      "options": [
+        {
+          "value": "AAPL",
+          "label": "AAPL — Apple"
+        },
+        {
+          "value": "MSFT",
+          "label": "MSFT — Microsoft"
+        },
+        {
+          "value": "GOOGL",
+          "label": "GOOGL — Alphabet"
+        },
+        {
+          "value": "AMZN",
+          "label": "AMZN — Amazon"
+        },
+        {
+          "value": "NVDA",
+          "label": "NVDA — NVIDIA"
+        },
+        {
+          "value": "META",
+          "label": "META — Meta Platforms"
+        },
+        {
+          "value": "TSLA",
+          "label": "TSLA — Tesla"
+        },
+        {
+          "value": "BRK-B",
+          "label": "BRK-B — Berkshire Hathaway"
+        },
+        {
+          "value": "JPM",
+          "label": "JPM — JPMorgan Chase"
+        },
+        {
+          "value": "V",
+          "label": "V — Visa"
+        },
+        {
+          "value": "WMT",
+          "label": "WMT — Walmart"
+        },
+        {
+          "value": "XOM",
+          "label": "XOM — Exxon Mobil"
+        },
+        {
+          "value": "SPY",
+          "label": "SPY — SPDR S&P 500 ETF"
+        },
+        {
+          "value": "VOO",
+          "label": "VOO — Vanguard S&P 500 ETF"
+        },
+        {
+          "value": "QQQ",
+          "label": "QQQ — Invesco QQQ"
+        },
+        {
+          "value": "VTI",
+          "label": "VTI — Vanguard Total Market"
+        },
+        {
+          "value": "DIA",
+          "label": "DIA — SPDR Dow Jones ETF"
+        },
+        {
+          "value": "IWM",
+          "label": "IWM — iShares Russell 2000"
+        },
+        {
+          "value": "BTC-USD",
+          "label": "BTC-USD — Bitcoin"
+        },
+        {
+          "value": "ETH-USD",
+          "label": "ETH-USD — Ethereum"
+        },
+        {
+          "value": "SOL-USD",
+          "label": "SOL-USD — Solana"
+        },
+        {
+          "value": "XRP-USD",
+          "label": "XRP-USD — XRP"
+        },
+        {
+          "value": "DOGE-USD",
+          "label": "DOGE-USD — Dogecoin"
+        },
+        {
+          "value": "^GSPC",
+          "label": "^GSPC — S&P 500 index"
+        },
+        {
+          "value": "^DJI",
+          "label": "^DJI — Dow Jones index"
+        },
+        {
+          "value": "^IXIC",
+          "label": "^IXIC — Nasdaq Composite"
+        },
+        {
+          "value": "GC=F",
+          "label": "GC=F — Gold futures"
+        },
+        {
+          "value": "CL=F",
+          "label": "CL=F — Crude oil futures"
+        },
+        {
+          "value": "EURUSD=X",
+          "label": "EURUSD=X — EUR / USD"
+        }
+      ]
+    },
+    "range": {
+      "type": "select",
+      "label": "Range",
+      "default": "7d",
+      "options": [
+        "1d",
+        "5d",
+        "7d",
+        "1mo",
+        "3mo",
+        "6mo",
+        "1y"
+      ]
+    },
+    "interval": {
+      "type": "select",
+      "label": "Interval",
+      "default": "1h",
+      "options": [
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "1d"
+      ]
+    },
+    "chartType": {
+      "type": "select",
+      "label": "Chart style",
+      "default": "sparkline",
+      "options": [
+        {
+          "value": "sparkline",
+          "label": "Sparkline"
+        },
+        {
+          "value": "area",
+          "label": "Area"
+        },
+        {
+          "value": "candlestick",
+          "label": "Candlestick"
+        },
+        {
+          "value": "ohlc",
+          "label": "OHLC bars"
+        },
+        {
+          "value": "bar",
+          "label": "Price bars"
+        }
+      ]
+    }
+  },
+  "permissions": {
+    "network": [
+      "query1.finance.yahoo.com"
+    ]
+  }
+}

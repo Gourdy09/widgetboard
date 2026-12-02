@@ -4,9 +4,11 @@ import { readFileSync } from "node:fs";
 import { WidgetRegistry } from "../../static/js/core/registry.js";
 import * as engine from "../../static/js/core/layoutEngine.js";
 
-const read = (n) => JSON.parse(readFileSync(new URL(`../../static/builtin/${n}/manifest.json`, import.meta.url)));
-const ticker = read("ticker");
-const basic = read("basic");
+const read = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.manifest.json`, import.meta.url)));
+// The registry still supports built-in widgets (WidgetBoard just ships none today), so these tests model
+// the former built-ins as core.* manifests; the fixtures are copies of the marketplace manifests.
+const ticker = { ...read("ticker"), id: "core.ticker", aliases: ["ticker"] };
+const basic = { ...read("basic"), id: "core.basic" };
 const clock = { ...basic, id: "alice.clock", name: "Clock", aliases: ["clk"], size: { default: [2, 2], min: [2, 2], max: [4, 4] } };
 
 const list = (widgets) => JSON.stringify({ host_version: "1.2.0", api_versions: [1], widgets });

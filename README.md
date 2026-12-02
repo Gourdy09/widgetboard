@@ -14,7 +14,7 @@ Design goals:
 - **Offline and local.** Administration happens over your home network at `https://<your-name>.local`. No Tailscale, no hosted relay, no account to sign up for.
 - **Secure by default.** Mutual TLS whitelists the devices that can administer it, and API keys are encrypted at rest.
 - **Easy to set up.** One script on your PC generates certificates, encrypts your configuration, and deploys everything to the Pi over SSH.
-- **Extensible.** Adding a widget or a data source means implementing one Go interface.
+- **Extensible.** Widgets are packages installed from the [widget marketplace](https://github.com/Gourdy09/widgetboard-widgets) in the admin panel; WidgetBoard itself ships none. See [Widgets and the marketplace](#widgets-and-the-marketplace).
 
 ## Features
 
@@ -44,6 +44,14 @@ Design goals:
 - **Server Resource Monitor.** CPU load, RAM, temperature, and uptime for your home server or PC and for the Pi itself.
 - **Network & Local Link Health.** WAN ping latency, Wi-Fi signal strength, and the status of the local hostname and firewall.
 - **Security & Sync Telemetry.** How recently your financial feeds synced, whether the mTLS admin panel is locked, whether Stealth Mode is on, and a count of blocked unauthorized LAN access attempts.
+
+### Widgets and the marketplace
+
+WidgetBoard is the host: layout, theme, admin, and the runtime that loads widgets. The widgets themselves, including the **Basic Card** (`gourdy09.basic`, formerly the `default` type) and the **Stock / Crypto Ticker** (`gourdy09.ticker`), live in [`widgetboard-widgets`](https://github.com/Gourdy09/widgetboard-widgets) and are installed from **Admin > Marketplace**. Installed widgets run in sandboxed frames and can reach only the hosts they declare.
+
+A fresh install's sample dashboard references `gourdy09.ticker`, so its cards show an "install this widget" placeholder until you install it. A card whose widget is missing is never deleted or rewritten; it keeps its settings and position and comes back to life when the widget is installed.
+
+**Upgrading a saved layout:** cards saved with the old type `ticker` are not remapped automatically (the marketplace rules do not allow a widget to alias its own name). They keep their settings and show a placeholder; change their type to `gourdy09.ticker`, or edit `data/dashboard.json`, and they resume. Cards saved as `default` keep working once `gourdy09.basic` is installed.
 
 ### Stealth Mode
 

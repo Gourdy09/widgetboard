@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { coerceSettings, manifestToMeta, placeholderMeta, settingDefault, secretSettings } from "../../static/js/core/manifest.js";
 
-const ticker = JSON.parse(readFileSync(new URL("../../static/builtin/ticker/manifest.json", import.meta.url)));
+const fixture = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.manifest.json`, import.meta.url)));
+// Copies of the marketplace manifests (gourdy09.ticker, gourdy09.basic): the widgets that used to be built in.
+const ticker = fixture("ticker");
+const basic = fixture("basic");
 const weather = {
   id: "alice.weather", name: "Weather", version: "1.0.0", description: "d", author: "alice", category: "weather",
   size: { default: [3, 2], min: [2, 1], max: [6, 4] },
@@ -71,20 +74,27 @@ test("combobox accepts custom values unless allowCustom is false", () => {
   assert.equal(coerceSettings(closed, { s: "B" }).s, "B");
 });
 
-test("the built-in ticker's manifest produces a working card type", () => {
-  const m = manifestToMeta(ticker, { builtin: true });
-  assert.equal(m.type, "core.ticker");
-  assert.deepEqual(m.aliases, ["ticker"]);
-  assert.equal(m.builtin, true);
+test("the marketplace ticker's manifest produces a working card type", () => {
+  const m = manifestToMeta(ticker);
+  assert.equal(m.type, "gourdy09.ticker");
+  assert.deepEqual(m.aliases, []);
+  assert.equal(m.builtin, false);
   assert.equal(m.defaults.refreshMs, 15000);
   assert.equal(m.minRefreshMs, 5000);
   assert.equal(m.defaults.params.symbol, "AAPL");
   assert.deepEqual(m.network, ["query1.finance.yahoo.com"]);
-  // old layouts stored these as params of a "ticker" card
+  // layouts written before the ticker moved out of core stored these as params of a card
   const s = coerceSettings(ticker, { symbol: "BTC-USD", range: "7d", interval: "1h", chartType: "candlestick", apiUrl: "/api/stock" });
   assert.equal(s.symbol, "BTC-USD");
   assert.equal(s.chartType, "candlestick");
   assert.ok(!("apiUrl" in s));
+});
+
+test("the marketplace basic card keeps the legacy \"default\" type as an alias", () => {
+  const m = manifestToMeta(basic);
+  assert.equal(m.type, "gourdy09.basic");
+  assert.deepEqual(m.aliases, ["default"]);
+  assert.equal(coerceSettings(basic, {}).text, "Edit this text in the admin panel.");
 });
 
 test("placeholderMeta keeps a card usable", () => {

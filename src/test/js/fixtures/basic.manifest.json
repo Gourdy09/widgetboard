@@ -1,0 +1,45 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Gourdy09/widgetboard-widgets/main/schema/manifest.schema.json",
+  "schema_version": 1,
+  "id": "gourdy09.basic",
+  "aliases": [
+    "default"
+  ],
+  "name": "Basic Card",
+  "version": "1.0.0",
+  "description": "A title and some text. Good as a starting point.",
+  "author": "Gourdy09",
+  "license": "MIT",
+  "category": "utilities",
+  "tags": [
+    "text",
+    "note"
+  ],
+  "requires": {
+    "api": 1
+  },
+  "entry": "widget.js",
+  "styles": "widget.css",
+  "size": {
+    "default": [
+      2,
+      1
+    ],
+    "min": [
+      1,
+      1
+    ],
+    "max": [
+      12,
+      6
+    ]
+  },
+  "settings": {
+    "text": {
+      "type": "text",
+      "label": "Text",
+      "default": "Edit this text in the admin panel.",
+      "maxLength": 2000
+    }
+  }
+}
